@@ -7,6 +7,8 @@ import 'package:confetti/confetti.dart';
 import 'audio_service.dart';
 import 'game_tutorial_overlay.dart';
 import 'loading_page.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'login.dart';
 
 class WhizPuzzle extends StatefulWidget {
   final String userAvatar;
@@ -51,6 +53,7 @@ class _WhizPuzzleState extends State<WhizPuzzle> {
   String? _imageUrl;
 
   // Difficulty options
+  bool _isMusicEnabled = true; // ✅ Music toggle
   final List<Map<String, String>> difficultyLevels = [
     {'value': 'EASY', 'display': 'Easy', 'grid': '3x3 grid'},
     {'value': 'AVERAGE', 'display': 'Average', 'grid': '4x4 grid'},
@@ -438,7 +441,42 @@ class _WhizPuzzleState extends State<WhizPuzzle> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 20),
+
+                  // ✅ Music mute/unmute toggle
+                  StatefulBuilder(
+                    builder: (context, setDialogState) {
+                      return Container(
+                        decoration: BoxDecoration(color: Colors.grey[100], borderRadius: BorderRadius.circular(14)),
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(children: [
+                              Icon(_isMusicEnabled ? Icons.music_note : Icons.music_off,
+                                  color: _difficultyColor(_difficulty), size: 22),
+                              const SizedBox(width: 10),
+                              const Text('Music', style: TextStyle(fontFamily: 'Poppins', fontSize: 15, fontWeight: FontWeight.w600)),
+                            ]),
+                            Switch(
+                              value: _isMusicEnabled,
+                              activeColor: _difficultyColor(_difficulty),
+                              onChanged: (val) {
+                                setState(() => _isMusicEnabled = val);
+                                setDialogState(() {});
+                                if (val) {
+                                  AudioService().resumeMusic().catchError((_) => AudioService().playPuzzleMusic());
+                                } else {
+                                  AudioService().pauseMusic();
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 20),
 
                   // RESUME BUTTON
                   SizedBox(
@@ -459,7 +497,7 @@ class _WhizPuzzleState extends State<WhizPuzzle> {
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFE6833A),
+                        backgroundColor: _difficultyColor(_difficulty),
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
@@ -910,14 +948,7 @@ class _WhizPuzzleState extends State<WhizPuzzle> {
               MouseRegion(
                 cursor: SystemMouseCursors.click,
                 child: GestureDetector(
-                  onTap: () async {
-                    try {
-                      await AudioService().playClickSound();
-                    } catch (e) {
-                      debugPrint('Click sound not found: $e');
-                    }
-                    Navigator.pop(context);
-                  },
+                  onTap: _showSettingsDialog,
                   child: Container(
                     width: 44,
                     height: 44,
@@ -1019,6 +1050,15 @@ class _WhizPuzzleState extends State<WhizPuzzle> {
     );
   }
 
+  Color _difficultyColor(String value) {
+    switch (value) {
+      case 'EASY':      return const Color(0xFF1D9358);
+      case 'AVERAGE':   return const Color(0xFF046EB8);
+      case 'DIFFICULT': return const Color(0xFFBD442E);
+      default:          return const Color(0xFF1D9358);
+    }
+  }
+
   Widget _buildDifficultyRow() {
     return Row(
       children: difficultyLevels.map((difficulty) {
@@ -1043,20 +1083,17 @@ class _WhizPuzzleState extends State<WhizPuzzle> {
                   duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   decoration: BoxDecoration(
-                    color: isSelected ? const Color(0xFFE6833A) : Colors.white,
+                    color: isSelected ? _difficultyColor(difficulty['value']!) : Colors.white,
                     borderRadius: BorderRadius.circular(30),
                     border: Border.all(
-                      color: isSelected ? const Color(0xFFE6833A) : Colors.black87,
+                      color: isSelected ? _difficultyColor(difficulty['value']!) : Colors.black87,
                       width: 2,
                     ),
                     boxShadow: isSelected
-                        ? [
-                      BoxShadow(
-                        color: const Color(0xFFE6833A).withValues(alpha: 0.5),
-                        blurRadius: 8,
-                        offset: const Offset(0, 3),
-                      ),
-                    ]
+                        ? [BoxShadow(
+                      color: _difficultyColor(difficulty['value']!).withValues(alpha: 0.5),
+                      blurRadius: 8, offset: const Offset(0, 3),
+                    )]
                         : [],
                   ),
                   child: Column(
@@ -1558,6 +1595,33 @@ class _WhizPuzzleState extends State<WhizPuzzle> {
       ],
     );
   }
+
+  void _showSettingsDialog() {
+    showDialog(
+      context: context,
+      builder: (context) => _SettingsDialog(
+        userId: widget.playerId,
+        onLogout: _handleLogout,
+      ),
+    );
+  }
+
+  Future<void> _handleLogout() async {
+    LoadingHelper.showLoadingPage(context, message: 'Logging out...');
+    await Future.delayed(const Duration(milliseconds: 500));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.clear();
+    } catch (e) {
+      debugPrint('Error clearing preferences: $e');
+    }
+    if (mounted) {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
+            (route) => false,
+      );
+    }
+  }
 }
 
 // ── Full-page results screen (mirrors _MemoryMatchResultsPage) ──────────────
@@ -1849,19 +1913,23 @@ class _PuzzleResultsPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 8),
 
-                        // Star with spin-in animation
+                        // Bird Badge with bounce animation
                         TweenAnimationBuilder<double>(
                           duration: const Duration(milliseconds: 800),
                           tween: Tween(begin: 0.0, end: 1.0),
                           curve: Curves.elasticOut,
-                          builder: (context, value, child) => Transform.scale(
-                            scale: value,
-                            child: Transform.rotate(
-                              angle: (1 - value) * -3.14,
-                              child: Opacity(
-                                  opacity: value.clamp(0.0, 1.0), child: child),
-                            ),
-                          ),
+                          builder: (context, value, child) {
+                            return Transform.scale(
+                              scale: value,
+                              child: Transform.rotate(
+                                angle: (1 - value) * -3.14,
+                                child: Opacity(
+                                  opacity: value.clamp(0.0, 1.0),
+                                  child: child,
+                                ),
+                              ),
+                            );
+                          },
                           child: SizedBox(
                             width: 130,
                             height: 130,
@@ -1870,37 +1938,11 @@ class _PuzzleResultsPage extends StatelessWidget {
                               children: [
                                 ..._buildSparkles(),
                                 Center(
-                                  child: Builder(
-                                    builder: (context) {
-                                      // Use tier color from StarsController (based on total stars).
-                                      // Fall back to difficulty-based color if tier not yet loaded.
-                                      Color starColor;
-                                      if (currentTier != null &&
-                                          currentTier!['color'] != null) {
-                                        final hex = (currentTier!['color'] as String)
-                                            .replaceFirst('#', '0xFF');
-                                        starColor = Color(int.parse(hex));
-                                      } else {
-                                        starColor =
-                                        difficulty.toUpperCase() == 'EASY'
-                                            ? const Color(0xFFCD7F32) // Bronze
-                                            : difficulty.toUpperCase() == 'AVERAGE'
-                                            ? const Color(0xFFC0C0C0) // Silver
-                                            : const Color(0xFFFFD700); // Gold
-                                      }
-                                      return Icon(
-                                        Icons.star_rounded,
-                                        size: 120,
-                                        color: starColor,
-                                        shadows: [
-                                          Shadow(
-                                            color: starColor.withValues(alpha: 0.6),
-                                            blurRadius: 16,
-                                            offset: const Offset(0, 4),
-                                          ),
-                                        ],
-                                      );
-                                    },
+                                  child: Image.asset(
+                                    'assets/images-badges/whiz-achiever.png',
+                                    width: 120,
+                                    height: 120,
+                                    fit: BoxFit.contain,
                                   ),
                                 ),
                               ],
@@ -2066,6 +2108,9 @@ class _PuzzleResultsPage extends StatelessWidget {
                             ),
                             child: Column(
                               children: [
+                                // ✅ Badge icon
+                                const Icon(Icons.military_tech, color: Color(0xFFFDD000), size: 48),
+                                const SizedBox(height: 4),
                                 Text(
                                   '${newMilestone!['icon']} MILESTONE!',
                                   style: const TextStyle(
@@ -2164,6 +2209,7 @@ class _PuzzleResultsPage extends StatelessWidget {
       ),
     );
   }
+
 }
 
 class PuzzlePiece {
@@ -2186,4 +2232,1350 @@ class PuzzlePiece {
     this.isInTray = true,
     this.floatingPosition,
   });
+}
+// ✅ Settings Dialog Widget
+class _SettingsDialog extends StatefulWidget {
+  final String userId;
+  final VoidCallback onLogout;
+
+  const _SettingsDialog({
+    required this.userId,
+    required this.onLogout,
+  });
+
+  @override
+  State<_SettingsDialog> createState() => _SettingsDialogState();
+}
+
+class _SettingsDialogState extends State<_SettingsDialog> {
+  double _volumeLevel = 50;
+  double _sfxLevel = 50;
+  final AudioService _audioService = AudioService();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    setState(() {
+      _volumeLevel = prefs.getDouble('music_volume_${widget.userId}') ?? 50.0;
+      _sfxLevel = prefs.getDouble('sfx_volume_${widget.userId}') ?? 50.0;
+    });
+
+    // Apply to AudioService
+    await _audioService.setMusicVolume(_volumeLevel / 100.0);
+
+    bool shouldEnableMusic = _volumeLevel > 0;
+    bool shouldEnableSfx = _sfxLevel > 0;
+
+    if (!shouldEnableMusic && _audioService.isMusicEnabled) {
+      _audioService.toggleMusic();
+    } else if (shouldEnableMusic && !_audioService.isMusicEnabled) {
+      _audioService.toggleMusic();
+    }
+
+    if (!shouldEnableSfx && _audioService.isSfxEnabled) {
+      _audioService.toggleSfx();
+    } else if (shouldEnableSfx && !_audioService.isSfxEnabled) {
+      _audioService.toggleSfx();
+    }
+  }
+
+  Future<void> _saveSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('music_volume_${widget.userId}', _volumeLevel);
+    await prefs.setDouble('sfx_volume_${widget.userId}', _sfxLevel);
+  }
+
+  void _onVolumeChanged(double value) {
+    setState(() => _volumeLevel = value);
+    _audioService.setMusicVolume(value / 100.0);
+
+    bool shouldEnableMusic = value > 0;
+    if (!shouldEnableMusic && _audioService.isMusicEnabled) {
+      _audioService.toggleMusic();
+    } else if (shouldEnableMusic && !_audioService.isMusicEnabled) {
+      _audioService.toggleMusic();
+    }
+
+    _saveSettings();
+  }
+
+  void _onSfxVolumeChanged(double value) {
+    setState(() => _sfxLevel = value);
+
+    bool shouldEnableSfx = value > 0;
+    if (!shouldEnableSfx && _audioService.isSfxEnabled) {
+      _audioService.toggleSfx();
+    } else if (shouldEnableSfx && !_audioService.isSfxEnabled) {
+      _audioService.toggleSfx();
+    }
+
+    _saveSettings();
+  }
+
+  void _handleLogout() async {
+    // Show confirmation dialog
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        child: Container(
+          width: 400,
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                "assets/images-icons/sadlogout.png",
+                width: 80,
+                height: 80,
+              ),
+              const SizedBox(height: 15),
+              const Text(
+                "Logout Confirmation",
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.bold,
+                  fontSize: 20,
+                ),
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                "Are you sure you want to log out?",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 25),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: const BorderSide(
+                          color: Color(0xFF046EB8),
+                          width: 1,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      child: const Text(
+                        "No",
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 14,
+                          color: Color(0xFF046EB8),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 15),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFDD000),
+                        foregroundColor: const Color(0xFF816A03),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                      ),
+                      child: const Text(
+                        "Yes",
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              )
+            ],
+          ),
+        ),
+      ),
+    );
+
+    if (confirmed != true) {
+      // User clicked "No" - stay in settings
+      return;
+    }
+
+    // User clicked "Yes" - close settings and logout
+    if (!mounted) return;
+    Navigator.of(context).pop();
+
+    // Call the logout handler
+    widget.onLogout();
+  }
+
+  Future<void> _handleRateGame() async {
+    // Check if user has already rated
+    final prefs = await SharedPreferences.getInstance();
+    final hasRated = prefs.getBool('has_rated_${widget.userId}') ?? false;
+
+    if (hasRated) {
+      // User already rated - show message
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('You have already rated this game. Thank you!'),
+          backgroundColor: Colors.orange,
+        ),
+      );
+      return;
+    }
+
+    // Close settings dialog first
+    if (!mounted) return;
+    Navigator.of(context).pop();
+
+    // Small delay for smooth transition
+    await Future.delayed(const Duration(milliseconds: 150));
+
+    // Show rating dialog
+    if (!mounted) return;
+    await showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => _RatingDialog(
+        userId: widget.userId,
+        onRatingSubmitted: () async {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('has_rated_${widget.userId}', true);
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Container(
+        width: 340,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header with close button
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.settings, color: Color(0xFF046EB8), size: 28),
+                    SizedBox(width: 12),
+                    Text(
+                      'Settings',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 22,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF046EB8),
+                      ),
+                    ),
+                  ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close, color: Color(0xFF046EB8)),
+                  onPressed: () => Navigator.of(context).pop(),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // Volume Control
+            const Row(
+              children: [
+                Icon(Icons.music_note, color: Color(0xFF046EB8), size: 20),
+                SizedBox(width: 8),
+                Text(
+                  'Music Volume',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Slider(
+                    value: _volumeLevel,
+                    min: 0,
+                    max: 100,
+                    divisions: 20,
+                    activeColor: const Color(0xFF046EB8),
+                    inactiveColor: Colors.grey[300],
+                    onChanged: _onVolumeChanged,
+                  ),
+                ),
+                SizedBox(
+                  width: 35,
+                  child: Text(
+                    '${_volumeLevel.round()}',
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // SFX Volume Control
+            const Row(
+              children: [
+                Icon(Icons.graphic_eq, color: Color(0xFF046EB8), size: 20),
+                SizedBox(width: 8),
+                Text(
+                  'Sound Effects Volume',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black87,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Slider(
+                    value: _sfxLevel,
+                    min: 0,
+                    max: 100,
+                    divisions: 20,
+                    activeColor: const Color(0xFF046EB8),
+                    inactiveColor: Colors.grey[300],
+                    onChanged: _onSfxVolumeChanged,
+                  ),
+                ),
+                SizedBox(
+                  width: 35,
+                  child: Text(
+                    '${_sfxLevel.round()}',
+                    style: const TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+
+            // Divider
+            const Divider(),
+            const SizedBox(height: 16),
+
+            // Rate Game Button
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _handleRateGame,
+                icon: const Icon(Icons.star_rounded, size: 20),
+                label: const Text(
+                  'Rate Game',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFFDD000),
+                  foregroundColor: const Color(0xFF816A03),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Logout Button
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: _handleLogout,
+                icon: const Icon(Icons.logout, size: 20),
+                label: const Text(
+                  'Logout',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF046EB8),
+                  side: const BorderSide(color: Color(0xFF046EB8), width: 1.5),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+// ✅ Rating Dialog Widget
+class _RatingDialog extends StatefulWidget {
+  final String userId;
+  final VoidCallback? onRatingSubmitted;
+
+  const _RatingDialog({
+    required this.userId,
+    this.onRatingSubmitted,
+  });
+
+  @override
+  State<_RatingDialog> createState() => _RatingDialogState();
+}
+
+class _RatingDialogState extends State<_RatingDialog> {
+  int _rating = 0;
+  String _feedback = '';
+  bool _isSubmitting = false;
+
+  Future<void> _submitRating() async {
+    if (_rating == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select a rating')),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      // Store rating locally using SharedPreferences
+      final prefs = await SharedPreferences.getInstance();
+
+      // Save rating data
+      await prefs.setInt('rating_${widget.userId}', _rating);
+      await prefs.setString('feedback_${widget.userId}', _feedback);
+      await prefs.setString('rating_timestamp_${widget.userId}', DateTime.now().toIso8601String());
+
+      debugPrint('⭐ Rating saved locally:');
+      debugPrint('User ID: ${widget.userId}');
+      debugPrint('Rating: $_rating stars');
+      debugPrint('Feedback: $_feedback');
+      debugPrint('Timestamp: ${DateTime.now()}');
+
+      if (mounted) {
+        // Call the callback to mark user as rated
+        widget.onRatingSubmitted?.call();
+
+        // Pop dialog first
+        Navigator.pop(context, true);
+
+        // Small delay to ensure context is valid
+        await Future.delayed(const Duration(milliseconds: 100));
+
+        // Show snackbar
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Thank you for your rating!'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error saving rating: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Container(
+        width: 350,
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.star_rounded,
+              color: Color(0xFFFDD000),
+              size: 60,
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'Rate Our Game!',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF046EB8),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Your feedback helps us improve',
+              style: TextStyle(
+                fontFamily: 'Poppins',
+                fontSize: 14,
+                color: Colors.black54,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+
+            // Star Rating
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(5, (index) {
+                return GestureDetector(
+                  onTap: () => setState(() => _rating = index + 1),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Icon(
+                      index < _rating ? Icons.star : Icons.star_border,
+                      color: const Color(0xFFFDD000),
+                      size: 40,
+                    ),
+                  ),
+                );
+              }),
+            ),
+
+            const SizedBox(height: 24),
+
+            // Feedback TextField
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(color: Colors.grey[300]!),
+              ),
+              child: TextField(
+                maxLines: 3,
+                style: const TextStyle(fontFamily: 'Poppins'),
+                decoration: const InputDecoration(
+                  hintText: 'Share your thoughts (optional)',
+                  hintStyle: TextStyle(fontFamily: 'Poppins'),
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.all(16),
+                ),
+                onChanged: (value) => _feedback = value,
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
+            // Buttons
+            Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: _isSubmitting ? null : () {
+                      Navigator.pop(context, false);
+                    },
+                    child: const Text(
+                      'Later',
+                      style: TextStyle(fontFamily: 'Poppins', color: Colors.grey),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: _isSubmitting ? null : _submitRating,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFFDD000),
+                      foregroundColor: const Color(0xFF816A03),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                    ),
+                    child: _isSubmitting
+                        ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF816A03)),
+                      ),
+                    )
+                        : const Text(
+                      'Submit',
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+// ✅ NEW: Full-page results screen matching quiz_results.dart format
+class _MemoryMatchResultsPage extends StatelessWidget {
+  final String difficulty;
+  final int starsEarned;
+  final int yourTime;
+  final int bestTime;
+  final int personalBest;
+  final int totalStars;
+  final int pairs;
+  final int moves;
+  final bool isNewBestTime;
+  final bool isNewPersonalRecord;
+  final VoidCallback onPlayAgain;
+  final VoidCallback onExit;
+
+  const _MemoryMatchResultsPage({
+    required this.difficulty,
+    required this.starsEarned,
+    required this.yourTime,
+    required this.bestTime,
+    required this.personalBest,
+    required this.totalStars,
+    required this.pairs,
+    required this.moves,
+    required this.isNewBestTime,
+    required this.isNewPersonalRecord,
+    required this.onPlayAgain,
+    required this.onExit,
+  });
+
+  Color _getDifficultyColor() {
+    switch (difficulty.toUpperCase()) {
+      case "EASY":
+        return const Color(0xFF2E7D32);
+      case "AVERAGE":
+        return const Color(0xFF1976D2);
+      case "DIFFICULT":
+        return const Color(0xFFD32F2F);
+      default:
+        return const Color(0xFF2E7D32);
+    }
+  }
+
+  // String _getResultTitle() {
+  //   if (isNewBestTime) {
+  //     return "NEW RECORD!";
+  //   } else if (isNewPersonalRecord) {
+  //     return "PERSONAL BEST!";
+  //   } else {
+  //     return "GAME COMPLETE!";
+  //   }
+  // }
+
+  String _getResultMessage() {
+    if (isNewBestTime) {
+      return "You beat the best time!";
+    } else if (isNewPersonalRecord) {
+      return "You beat your personal best!";
+    } else {
+      return "Well done!";
+    }
+  }
+
+  // Color _getResultColor() {
+  //   if (isNewBestTime) {
+  //     return const Color(0xFFFDD000);
+  //   } else if (isNewPersonalRecord) {
+  //     return const Color(0xFF4CAF50);
+  //   } else {
+  //     return const Color(0xFF046EB8);
+  //   }
+  // }
+
+  String _formatTime(int seconds) {
+    final minutes = seconds ~/ 60;
+    final secs = seconds % 60;
+    return '${minutes.toString().padLeft(2, '0')}:${secs.toString().padLeft(
+        2, '0')}';
+  }
+
+  Widget _buildStatBox(String value, String label, Color bgColor,
+      Color textColor, bool showNewBadge) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: textColor.withValues(alpha: 0.3), width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Column(
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w900,
+                  color: textColor,
+                  fontFamily: 'Poppins',
+                  shadows: [
+                    Shadow(
+                      color: Colors.black.withValues(alpha: 0.1),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                  color: textColor,
+                  fontFamily: 'Poppins',
+                  letterSpacing: 0.5,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+          // NEW Badge
+          if (showNewBadge)
+            Positioned(
+              top: -8,
+              right: -8,
+              child: TweenAnimationBuilder<double>(
+                duration: const Duration(milliseconds: 1500),
+                tween: Tween(begin: 1.0, end: 1.1),
+                curve: Curves.easeInOut,
+                builder: (context, value, child) {
+                  return Transform.scale(
+                    scale: value,
+                    child: child,
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFD700),
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: const Text(
+                    'NEW!',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF333333),
+                      fontFamily: 'Poppins',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildSparkles() {
+    return [
+      Positioned(
+        top: 20,
+        left: 20,
+        child: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 1500),
+          tween: Tween(begin: 0.0, end: 1.0),
+          curve: Curves.easeInOut,
+          builder: (context, value, child) {
+            return Opacity(
+              opacity: value > 0.5 ? 1.0 - value : value * 2,
+              child: Transform.scale(
+                scale: value > 0.5 ? 2 - value * 2 : value * 2,
+                child: child,
+              ),
+            );
+          },
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD700),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+                  blurRadius: 10,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        top: 40,
+        right: 30,
+        child: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 1500),
+          tween: Tween(begin: 0.0, end: 1.0),
+          curve: Curves.easeInOut,
+          builder: (context, value, child) {
+            return Opacity(
+              opacity: value > 0.5 ? 1.0 - value : value * 2,
+              child: Transform.scale(
+                scale: value > 0.5 ? 2 - value * 2 : value * 2,
+                child: child,
+              ),
+            );
+          },
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD700),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+                  blurRadius: 10,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        bottom: 30,
+        left: 40,
+        child: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 1500),
+          tween: Tween(begin: 0.0, end: 1.0),
+          curve: Curves.easeInOut,
+          builder: (context, value, child) {
+            return Opacity(
+              opacity: value > 0.5 ? 1.0 - value : value * 2,
+              child: Transform.scale(
+                scale: value > 0.5 ? 2 - value * 2 : value * 2,
+                child: child,
+              ),
+            );
+          },
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD700),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+                  blurRadius: 10,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      Positioned(
+        bottom: 40,
+        right: 20,
+        child: TweenAnimationBuilder<double>(
+          duration: const Duration(milliseconds: 1500),
+          tween: Tween(begin: 0.0, end: 1.0),
+          curve: Curves.easeInOut,
+          builder: (context, value, child) {
+            return Opacity(
+              opacity: value > 0.5 ? 1.0 - value : value * 2,
+              child: Transform.scale(
+                scale: value > 0.5 ? 2 - value * 2 : value * 2,
+                child: child,
+              ),
+            );
+          },
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFD700),
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFFFD700).withValues(alpha: 0.5),
+                  blurRadius: 10,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final difficultyColor = _getDifficultyColor();
+    // final correctAnswers = pairs;
+    // final incorrectAnswers = moves > pairs ? moves - pairs : 0;
+    // final avgTime = (yourTime / pairs).toStringAsFixed(1);
+
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Column(
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: difficultyColor,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.15),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      difficulty.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                        fontFamily: 'Poppins',
+                        letterSpacing: 1,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // Scrollable Content
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const SizedBox(height: 4),
+
+                        // CONGRATULATIONS Title with yellow outline - BIGGER with animation
+                        TweenAnimationBuilder<double>(
+                          duration: const Duration(milliseconds: 600),
+                          tween: Tween(begin: 0.0, end: 1.0),
+                          curve: Curves.elasticOut,
+                          builder: (context, value, child) {
+                            return Transform.scale(
+                              scale: value,
+                              child: Opacity(
+                                opacity: value,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: Center(
+                            child: Stack(
+                              children: [
+                                Text(
+                                  'CONGRATULATIONS!',
+                                  style: TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.w900,
+                                    foreground: Paint()
+                                      ..style = PaintingStyle.stroke
+                                      ..strokeWidth = 6
+                                      ..color = const Color(0xFFC5A000),
+                                    fontFamily: 'Poppins',
+                                    letterSpacing: 2,
+                                    shadows: [
+                                      Shadow(
+                                        color: const Color(0xFFFDD000)
+                                            .withValues(alpha: 0.3),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                                const Text(
+                                  'CONGRATULATIONS!',
+                                  style: TextStyle(
+                                    fontSize: 48,
+                                    fontWeight: FontWeight.w900,
+                                    color: Color(0xFFFDD000),
+                                    fontFamily: 'Poppins',
+                                    letterSpacing: 2,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Bird Badge with bounce animation - No circle, larger
+                        TweenAnimationBuilder<double>(
+                          duration: const Duration(milliseconds: 800),
+                          tween: Tween(begin: 0.0, end: 1.0),
+                          curve: Curves.elasticOut,
+                          builder: (context, value, child) {
+                            return Transform.scale(
+                              scale: value,
+                              child: Transform.rotate(
+                                angle: (1 - value) * -3.14,
+                                child: Opacity(
+                                  opacity: value,
+                                  child: child,
+                                ),
+                              ),
+                            );
+                          },
+                          child: SizedBox(
+                            width: 130,
+                            height: 130,
+                            child: Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // Sparkles
+                                ..._buildSparkles(),
+                                // Bird image
+                                Center(
+                                  child: Image.asset(
+                                    'assets/images-badges/whiz-achiever.png',
+                                    width: 120,
+                                    height: 120,
+                                    fit: BoxFit.contain,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Achievement Message (changes based on record) - Enhanced
+                        TweenAnimationBuilder<double>(
+                          duration: const Duration(milliseconds: 600),
+                          tween: Tween(begin: 0.0, end: 1.0),
+                          builder: (context, value, child) {
+                            return Opacity(
+                              opacity: value,
+                              child: child,
+                            );
+                          },
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 300),
+                            style: TextStyle(
+                              fontSize: isNewPersonalRecord || isNewBestTime
+                                  ? 22
+                                  : 20,
+                              fontWeight: isNewPersonalRecord || isNewBestTime
+                                  ? FontWeight.w800
+                                  : FontWeight.w700,
+                              color: isNewBestTime
+                                  ? const Color(0xFFFF6B00)
+                                  : isNewPersonalRecord
+                                  ? const Color(0xFF4CAF50)
+                                  : Colors.black87,
+                              fontFamily: 'Poppins',
+                              shadows: isNewPersonalRecord || isNewBestTime
+                                  ? [
+                                Shadow(
+                                  color: (isNewBestTime
+                                      ? const Color(0xFFFF6B00)
+                                      : const Color(0xFF4CAF50)).withValues(
+                                      alpha: 0.5),
+                                  blurRadius: 10,
+                                ),
+                              ]
+                                  : null,
+                            ),
+                            child: Text(
+                              _getResultMessage(),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // PERFORMANCE STATS Box - Enhanced with animation
+                        TweenAnimationBuilder<double>(
+                          duration: const Duration(milliseconds: 600),
+                          tween: Tween(begin: 0.0, end: 1.0),
+                          curve: Curves.easeOut,
+                          builder: (context, value, child) {
+                            return Transform.translate(
+                              offset: Offset(0, 30 * (1 - value)),
+                              child: Opacity(
+                                opacity: value,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: Container(
+                            constraints: const BoxConstraints(maxWidth: 500),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                  color: const Color(0xFFF0F0F0), width: 2),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.12),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: Column(
+                              children: [
+                                // Title
+                                const Text(
+                                  'PERFORMANCE STATS',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.black87,
+                                    fontFamily: 'Poppins',
+                                    letterSpacing: 1,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+
+                                // Top Row: 3 boxes
+                                Row(
+                                  children: [
+                                    // Your Time - Blue
+                                    Expanded(
+                                      child: _buildStatBox(
+                                        _formatTime(yourTime),
+                                        'Your Time',
+                                        const Color(0xFF90CAF9),
+                                        const Color(0xFF0D47A1),
+                                        false,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    // Best Time - Orange
+                                    Expanded(
+                                      child: _buildStatBox(
+                                        _formatTime(bestTime),
+                                        'Best Time',
+                                        const Color(0xFFFFCC80),
+                                        const Color(0xFFE65100),
+                                        isNewBestTime,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    // Personal Best - Green
+                                    Expanded(
+                                      child: _buildStatBox(
+                                        _formatTime(personalBest),
+                                        'Personal Best',
+                                        const Color(0xFFA5D6A7),
+                                        const Color(0xFF1B5E20),
+                                        isNewPersonalRecord,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+
+                                // Bottom Row: 2 boxes
+                                Row(
+                                  children: [
+                                    // Stars Earned - Yellow
+                                    Expanded(
+                                      child: _buildStatBox(
+                                        '+$starsEarned',
+                                        'Stars Earned',
+                                        const Color(0xFFFFF59D),
+                                        const Color(0xFFF57F17),
+                                        false,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    // Total Stars - Purple
+                                    Expanded(
+                                      child: _buildStatBox(
+                                        '$totalStars',
+                                        'Total Stars',
+                                        const Color(0xFFCE93D8),
+                                        const Color(0xFF4A148C),
+                                        false,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+
+                        // Action Buttons - Enhanced
+                        TweenAnimationBuilder<double>(
+                          duration: const Duration(milliseconds: 600),
+                          tween: Tween(begin: 0.0, end: 1.0),
+                          builder: (context, value, child) {
+                            return Opacity(
+                              opacity: value,
+                              child: child,
+                            );
+                          },
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 400),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton(
+                                      onPressed: onExit,
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: difficultyColor,
+                                        side: BorderSide(
+                                            color: difficultyColor, width: 3),
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                              30),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'EXIT',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'Poppins',
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: ElevatedButton(
+                                      onPressed: onPlayAgain,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: difficultyColor,
+                                        foregroundColor: Colors.white,
+                                        padding: const EdgeInsets.symmetric(
+                                            vertical: 12),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                              30),
+                                        ),
+                                        elevation: 4,
+                                        shadowColor: difficultyColor.withValues(
+                                            alpha: 0.3),
+                                      ),
+                                      child: const Text(
+                                        'PLAY AGAIN',
+                                        style: TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          fontFamily: 'Poppins',
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

@@ -78,7 +78,8 @@ class _AdminAvatarItemState extends State<_AdminAvatarItem> {
 }
 
 class AdminUsersAdminsPage extends StatefulWidget {
-  const AdminUsersAdminsPage({super.key});
+  final String? currentAdminId;
+  const AdminUsersAdminsPage({super.key, this.currentAdminId});
 
   @override
   State<AdminUsersAdminsPage> createState() => _AdminUsersAdminsPageState();
@@ -514,7 +515,7 @@ class _AdminUsersAdminsPageState extends State<AdminUsersAdminsPage> {
                     });
                   },
                   icon: const Icon(Icons.upload, size: 12),
-                  label: const Text("Change Photo", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, fontFamily: 'Poppins')),
+                  label: const Text("Upload Photo", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, fontFamily: 'Poppins')),
                   style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFFFDD000), foregroundColor: const Color(0xFF816A03),
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -610,7 +611,7 @@ class _AdminUsersAdminsPageState extends State<AdminUsersAdminsPage> {
             ]),
             const SizedBox(height: 20),
             TextField(controller: oldPwCtrl, obscureText: !showOld,
-                decoration: _inputDec('Old Password', prefixIcon: Icons.lock, suffix: IconButton(
+                decoration: _inputDec('Current Password', prefixIcon: Icons.lock, suffix: IconButton(
                     icon: Icon(showOld ? Icons.visibility : Icons.visibility_off, size: 20, color: Colors.black54),
                     onPressed: () => setDS(() => showOld = !showOld)))),
             const SizedBox(height: 12),
@@ -744,6 +745,38 @@ class _AdminUsersAdminsPageState extends State<AdminUsersAdminsPage> {
     );
   }
 
+  Widget _buildDeleteButton(Map<String, dynamic> admin) {
+    final isSelf = widget.currentAdminId != null &&
+        admin['id'].toString() == widget.currentAdminId.toString();
+    final isOnlyAdmin = adminsData.length <= 1;
+    final isDisabled = isSelf || isOnlyAdmin;
+
+    final tooltip = isSelf
+        ? 'Cannot delete your own account'
+        : isOnlyAdmin
+        ? 'Cannot delete — at least one admin must remain'
+        : 'Delete Admin';
+
+    return Tooltip(
+      message: isDisabled ? tooltip : '',
+      child: Container(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: isDisabled
+              ? Colors.grey.withValues(alpha: 0.1)
+              : Colors.red.withValues(alpha: 0.1),
+        ),
+        child: IconButton(
+          icon: Icon(Icons.delete,
+              color: isDisabled ? Colors.grey.shade400 : Colors.red, size: 16),
+          onPressed: isDisabled ? null : () => _showDeleteAdminDialog(admin),
+          padding: const EdgeInsets.all(6),
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+        ),
+      ),
+    );
+  }
+
   Widget _buildAdminCard(Map<String, dynamic> admin) {
     final String? realImage  = admin['image'];   // real photo (URL or server path)
     final String? avatarPath = admin['avatar'];  // asset fallback
@@ -798,7 +831,7 @@ class _AdminUsersAdminsPageState extends State<AdminUsersAdminsPage> {
           const SizedBox(width: 6),
           _buildActionButton(Icons.key, const Color(0xFF046EB8), 'Change Password', () => _showChangeAdminPasswordDialog(admin)),
           const SizedBox(width: 6),
-          _buildActionButton(Icons.delete, Colors.red, 'Delete Admin', () => _showDeleteAdminDialog(admin)),
+          _buildDeleteButton(admin),
         ]),
       ]),
     );

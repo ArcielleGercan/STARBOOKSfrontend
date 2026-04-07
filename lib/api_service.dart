@@ -449,6 +449,56 @@ class ApiService {
   }
 
   // ══════════════════════════════════════════════════════════════════════════
+  //  LEADERBOARD
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /// Fetch badge (challenge) leaderboard — sorted by total badges descending.
+  Future<Map<String, dynamic>> getChallengLeaderboard() async {
+    try {
+      final res = await http.get(
+        Uri.parse('$baseUrl/admin/leaderboard/challenge'),
+        headers: await _headers(),
+      );
+      return _decode(res);
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  /// Fetch battle (stars) leaderboard — sorted by total stars descending.
+  Future<Map<String, dynamic>> getBattleLeaderboard() async {
+    try {
+      final res = await http.get(
+        Uri.parse('$baseUrl/admin/leaderboard/battle'),
+        headers: await _headers(),
+      );
+      return _decode(res);
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
+  //  ANALYTICS / DASHBOARD STATS
+  // ══════════════════════════════════════════════════════════════════════════
+
+  /// Fetch all analytics data in one call.
+  /// Returns data.total_players, data.average_rating, data.gender_distribution,
+  /// data.age_distribution, data.players_by_region, data.gender_by_game_mode,
+  /// data.badges_by_gender_level, data.game_mode_by_age.
+  Future<Map<String, dynamic>> getAnalytics() async {
+    try {
+      final res = await http.get(
+        Uri.parse('$baseUrl/admin/analytics'),
+        headers: await _headers(),
+      );
+      return _decode(res);
+    } catch (e) {
+      return {'success': false, 'message': e.toString()};
+    }
+  }
+
+  // ══════════════════════════════════════════════════════════════════════════
   //  BADGE SYSTEM (admin)
   // ══════════════════════════════════════════════════════════════════════════
 

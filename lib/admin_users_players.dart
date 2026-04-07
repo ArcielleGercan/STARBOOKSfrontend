@@ -108,7 +108,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
     "assets/images-avatars/Leonel.png",     "assets/images-avatars/Scientist-Boy.png",
     "assets/images-avatars/Scientist-Girl.png","assets/images-avatars/Sly-Fox.png",
     "assets/images-avatars/Sneaky-Snake.png","assets/images-avatars/Teacher-Boy.png",
-    "assets/images-avatars/Teacher-Girl.png","assets/images-avatars/Twirky.png",
+    "assets/images-avatars/Teacher-Girl.png","assets/images-avatars/Twirky.png", // cSpell:ignore Twirky
     "assets/images-avatars/Whiz-Achiever.png","assets/images-avatars/Whiz-Busy.png",
     "assets/images-avatars/Whiz-Happy.png", "assets/images-avatars/Whiz-Ready.png",
     "assets/images-avatars/Wise-Turtle.png",
@@ -177,8 +177,8 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
       if (rid.isEmpty || rid == '0') continue;
       if (!_provinceCache.containsKey(rid)) {
         try {
-          final provs = await fetchProvinces(rid);
-          _provinceCache[rid] = { for (final pv in provs) pv['id']!: pv['name']! };
+          final provinceList = await fetchProvinces(rid);
+          _provinceCache[rid] = { for (final pv in provinceList) pv['id']!: pv['name']! };
         } catch (_) { _provinceCache[rid] = {}; }
       }
       final pid = p['province']?.toString() ?? '';
@@ -196,12 +196,15 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
       final rid = p['region']?.toString() ?? '';
       final pid = p['province']?.toString() ?? '';
       final cid = p['city']?.toString() ?? '';
-      if ((result['region_name'] == null || (result['region_name'] as String?)!.isEmpty) && rid.isNotEmpty && rid != '0')
+      if ((result['region_name'] == null || (result['region_name'] as String?)!.isEmpty) && rid.isNotEmpty && rid != '0') {
         result['region_name'] = _regionCache[rid] ?? '';
-      if ((result['province_name'] == null || (result['province_name'] as String?)!.isEmpty) && rid.isNotEmpty && pid.isNotEmpty && pid != '0')
+      }
+      if ((result['province_name'] == null || (result['province_name'] as String?)!.isEmpty) && rid.isNotEmpty && pid.isNotEmpty && pid != '0') {
         result['province_name'] = (_provinceCache[rid] ?? {})[pid] ?? '';
-      if ((result['city_name'] == null || (result['city_name'] as String?)!.isEmpty) && pid.isNotEmpty && cid.isNotEmpty && cid != '0')
+      }
+      if ((result['city_name'] == null || (result['city_name'] as String?)!.isEmpty) && pid.isNotEmpty && cid.isNotEmpty && cid != '0') {
         result['city_name'] = (_cityCache[pid] ?? {})[cid] ?? '';
+      }
       return result;
     }).toList();
   }
@@ -435,10 +438,10 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
           // ── location pickers ──
           Future<void> pickRegion() async {
             if (regions.isEmpty) {
-              LoadingHelper.showLoadingDialog(context, message: 'Loading regions...', width: 300, height: 200);
+              LoadingHelper.showLoadingDialog(ctx, message: 'Loading regions...', width: 300, height: 200);
               regions = await fetchRegions();
               if (!ctx.mounted) return;
-              LoadingHelper.hideLoading(context);
+              LoadingHelper.hideLoading(ctx);
               setDS(() {});
             }
             if (!ctx.mounted) return;
@@ -450,10 +453,10 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
           Future<void> pickProvince() async {
             if (selRegionId == null) { _snack('Please select a region first.', Colors.orange); return; }
             if (provinces.isEmpty) {
-              LoadingHelper.showLoadingDialog(context, message: 'Loading provinces...', width: 300, height: 200);
+              LoadingHelper.showLoadingDialog(ctx, message: 'Loading provinces...', width: 300, height: 200);
               provinces = await fetchProvinces(selRegionId!);
               if (!ctx.mounted) return;
-              LoadingHelper.hideLoading(context);
+              LoadingHelper.hideLoading(ctx);
               setDS(() {});
             }
             if (!ctx.mounted) return;
@@ -465,10 +468,10 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
           Future<void> pickCity() async {
             if (selProvId == null) { _snack('Please select a province first.', Colors.orange); return; }
             if (cities.isEmpty) {
-              LoadingHelper.showLoadingDialog(context, message: 'Loading cities...', width: 300, height: 200);
+              LoadingHelper.showLoadingDialog(ctx, message: 'Loading cities...', width: 300, height: 200);
               cities = await fetchCities(selProvId!);
               if (!ctx.mounted) return;
-              LoadingHelper.hideLoading(context);
+              LoadingHelper.hideLoading(ctx);
               setDS(() {});
             }
             if (!ctx.mounted) return;
@@ -537,7 +540,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                         backgroundColor: const Color(0xFFFDD000), foregroundColor: const Color(0xFF816A03),
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)), elevation: 2),
-                    child: const Text("Change Avatar", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                    child: const Text("Select Avatar", style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
                   ),
                 ),
                 if (avatarErr) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Required', style: TextStyle(color: Colors.red, fontSize: 11))),
@@ -673,7 +676,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                         onPressed: saving ? null : () async {
                           if (!validatePage2()) return;
                           setDS(() => saving = true);
-                          LoadingHelper.showLoadingDialog(context, message: 'Adding player...', width: 300, height: 200);
+                          LoadingHelper.showLoadingDialog(ctx, message: 'Adding player...', width: 300, height: 200);
                           // Map display category to backend enum value
                           String? backendCat = selCat == 'Student'
                               ? 'Student'
@@ -690,8 +693,8 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                             'province': int.tryParse(selProvId ?? '0') ?? 0,
                             'city': int.tryParse(selCityId ?? '0') ?? 0,
                           });
-                          if (!mounted) return;
-                          LoadingHelper.hideLoading(context);
+                          if (!ctx.mounted) return;
+                          LoadingHelper.hideLoading(ctx);
                           setDS(() => saving = false);
                           if (res['success'] == true) { Navigator.pop(ctx); _snack('Player added successfully!', const Color(0xFF27AE60)); _refresh(); }
                           else { _snack(res['message'] ?? 'Failed to add player.', Colors.red); }
@@ -712,12 +715,12 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
   // ═══════════════════════════════════════════════════════════════
 
   void _showChangePasswordDialog(Map<String, dynamic> player) {
-    // Admin resets player password directly — no old password needed
+    final currPwCtrl = TextEditingController();
     final newPwCtrl  = TextEditingController();
     final confPwCtrl = TextEditingController();
-    bool obscureNew = true, obscureConf = true;
+    bool obscureCurr = true, obscureNew = true, obscureConf = true;
     bool saving = false;
-    bool newPwErr = false, confPwErr = false;
+    bool currPwErr = false, newPwErr = false, confPwErr = false;
 
     showDialog(context: context, barrierDismissible: false,
         builder: (ctx) => StatefulBuilder(builder: (ctx, setDS) => Dialog(
@@ -728,19 +731,28 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
                 const Icon(Icons.vpn_key, color: Color(0xFF046EB8), size: 22), const SizedBox(width: 8),
-                Expanded(child: Text('Reset Password — ${player['username'] ?? ''}',
+                Expanded(child: Text('Change Password — ${player['username'] ?? ''}',
                     style: const TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.bold, fontSize: 16, color: Colors.black))),
               ]),
               const SizedBox(height: 6),
-              Text('Set a new password for this player account.',
+              Text('Enter the current password and set a new one.',
                   style: TextStyle(fontFamily: 'Poppins', fontSize: 12, color: Colors.grey.shade600)),
               const SizedBox(height: 18),
+              // Current password
+              TextField(controller: currPwCtrl, obscureText: obscureCurr,
+                  onChanged: (_) => setDS(() => currPwErr = false),
+                  decoration: _inputDecoration("Current Password", icon: Icons.lock, hasError: currPwErr).copyWith(
+                      suffixIcon: IconButton(icon: Icon(obscureCurr ? Icons.visibility_off : Icons.visibility, size: 18),
+                          onPressed: () => setDS(() => obscureCurr = !obscureCurr)))),
+              const SizedBox(height: 10),
+              // New password
               TextField(controller: newPwCtrl, obscureText: obscureNew,
                   onChanged: (_) => setDS(() => newPwErr = false),
                   decoration: _inputDecoration("New Password", icon: Icons.lock, hasError: newPwErr).copyWith(
                       suffixIcon: IconButton(icon: Icon(obscureNew ? Icons.visibility_off : Icons.visibility, size: 18),
                           onPressed: () => setDS(() => obscureNew = !obscureNew)))),
               const SizedBox(height: 10),
+              // Confirm new password
               TextField(controller: confPwCtrl, obscureText: obscureConf,
                   onChanged: (_) => setDS(() => confPwErr = false),
                   decoration: _inputDecoration("Confirm New Password", icon: Icons.lock, hasError: confPwErr).copyWith(
@@ -759,26 +771,35 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                     child: const Text('Cancel', style: TextStyle(fontFamily: 'Poppins', fontSize: 13))),
                 ElevatedButton(
                     onPressed: saving ? null : () async {
-                      if (newPwCtrl.text.length < 8) { setDS(() => newPwErr = true); _snack('Password must be at least 8 characters.', Colors.red); return; }
+                      bool hasErr = false;
+                      if (currPwCtrl.text.isEmpty) { setDS(() => currPwErr = true); hasErr = true; }
+                      if (newPwCtrl.text.length < 8) { setDS(() => newPwErr = true); hasErr = true; }
                       if (!newPwCtrl.text.contains(RegExp(r'[A-Z]')) || !newPwCtrl.text.contains(RegExp(r'[a-z]')) ||
-                          !newPwCtrl.text.contains(RegExp(r'[0-9]')) || !newPwCtrl.text.contains(RegExp(r'[!@#\$%^&*(),.?":{}|<>]'))) {
-                        setDS(() => newPwErr = true); _snack('Password must have uppercase, lowercase, number and special character.', Colors.red); return;
+                          !newPwCtrl.text.contains(RegExp(r'[0-9]')) || !newPwCtrl.text.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'))) {
+                        setDS(() => newPwErr = true); hasErr = true;
                       }
-                      if (newPwCtrl.text != confPwCtrl.text) { setDS(() => confPwErr = true); _snack('Passwords do not match.', Colors.red); return; }
+                      if (newPwCtrl.text != confPwCtrl.text) { setDS(() => confPwErr = true); hasErr = true; }
+                      if (hasErr) {
+                        _snack('Please fill in all fields correctly.', Colors.red);
+                        return;
+                      }
                       setDS(() => saving = true);
-                      LoadingHelper.showLoadingDialog(context, message: 'Updating password...', width: 300, height: 200);
-                      final res = await _api.changePlayerPassword(player['id'].toString(), newPassword: newPwCtrl.text);
-                      if (!mounted) return;
-                      LoadingHelper.hideLoading(context);
+                      LoadingHelper.showLoadingDialog(ctx, message: 'Updating password...', width: 300, height: 200);
+                      final res = await _api.changePlayerPassword(
+                        player['id'].toString(),
+                        newPassword: newPwCtrl.text,
+                      );
+                      if (!ctx.mounted) return;
+                      LoadingHelper.hideLoading(ctx);
                       setDS(() => saving = false);
-                      if (res['success'] == true) { Navigator.pop(ctx); _snack('Password reset successfully!', const Color(0xFF27AE60)); }
-                      else { _snack(res['message'] ?? 'Failed to reset password.', Colors.red); }
+                      if (res['success'] == true) { Navigator.pop(ctx); _snack('Password changed successfully!', const Color(0xFF27AE60)); }
+                      else { _snack(res['message'] ?? 'Failed to change password.', Colors.red); }
                     },
                     style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFDD000), foregroundColor: const Color(0xFF816A03),
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                         textStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w600),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20))),
-                    child: const Text('RESET PASSWORD')),
+                    child: const Text('CHANGE PASSWORD')),
               ]),
             ]),
           ),
@@ -821,8 +842,8 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
     } catch (_) {}
 
     if (!mounted) return;
+    // ignore: use_build_context_synchronously
     LoadingHelper.hideLoading(context);
-
     final usernameCtrl = TextEditingController(text: player['username'] ?? '');
     final schoolCtrl   = TextEditingController(text: player['school'] ?? '');
 
@@ -855,19 +876,22 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
         builder: (ctx) => StatefulBuilder(builder: (ctx, setDS) {
 
           Future<void> pickRegion() async {
-            if (regions.isEmpty) { LoadingHelper.showLoadingDialog(context, message: 'Loading regions...', width: 300, height: 200); regions = await fetchRegions(); if (!ctx.mounted) return; LoadingHelper.hideLoading(context); setDS(() {}); }
+            if (regions.isEmpty) { LoadingHelper.showLoadingDialog(ctx, message: 'Loading regions...', width: 300, height: 200); regions = await fetchRegions(); if (!ctx.mounted) return;
+            LoadingHelper.hideLoading(ctx); setDS(() {}); }
             if (!ctx.mounted) return;
             _showLocationPicker(ctx, 'Select Region', regions, selRegionId, (id, name) { setDS(() { selRegionId = id; selRegionName = name; selProvId = null; selProvName = null; selCityId = null; selCityName = null; provinces = []; cities = []; regionErr = false; hasChanged = true; }); });
           }
           Future<void> pickProvince() async {
             if (selRegionId == null) { _snack('Please select a region first.', Colors.orange); return; }
-            if (provinces.isEmpty) { LoadingHelper.showLoadingDialog(context, message: 'Loading provinces...', width: 300, height: 200); provinces = await fetchProvinces(selRegionId!); if (!ctx.mounted) return; LoadingHelper.hideLoading(context); setDS(() {}); }
+            if (provinces.isEmpty) { LoadingHelper.showLoadingDialog(ctx, message: 'Loading provinces...', width: 300, height: 200); provinces = await fetchProvinces(selRegionId!); if (!ctx.mounted) return;
+            LoadingHelper.hideLoading(ctx); setDS(() {}); }
             if (!ctx.mounted) return;
             _showLocationPicker(ctx, 'Select Province', provinces, selProvId, (id, name) { setDS(() { selProvId = id; selProvName = name; selCityId = null; selCityName = null; cities = []; provErr = false; hasChanged = true; }); });
           }
           Future<void> pickCity() async {
             if (selProvId == null) { _snack('Please select a province first.', Colors.orange); return; }
-            if (cities.isEmpty) { LoadingHelper.showLoadingDialog(context, message: 'Loading cities...', width: 300, height: 200); cities = await fetchCities(selProvId!); if (!ctx.mounted) return; LoadingHelper.hideLoading(context); setDS(() {}); }
+            if (cities.isEmpty) { LoadingHelper.showLoadingDialog(ctx, message: 'Loading cities...', width: 300, height: 200); cities = await fetchCities(selProvId!); if (!ctx.mounted) return;
+            LoadingHelper.hideLoading(ctx); setDS(() {}); }
             if (!ctx.mounted) return;
             _showLocationPicker(ctx, 'Select City', cities, selCityId, (id, name) { setDS(() { selCityId = id; selCityName = name; cityErr = false; hasChanged = true; }); });
           }
@@ -912,7 +936,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                 onPressed: () => _showAvatarPickerDialog(ctx, selAvatar, (a) => setDS(() { selAvatar = a; avatarErr = false; hasChanged = true; })),
                 style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFFDD000), foregroundColor: const Color(0xFF816A03),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)), elevation: 2),
-                child: const Text("Change Avatar", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
+                child: const Text("Select Avatar", style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600)),
               ),
               if (avatarErr) const Padding(padding: EdgeInsets.only(top: 4), child: Text('Required', style: TextStyle(color: Colors.red, fontSize: 11))),
             ])),
@@ -1009,12 +1033,12 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                         onPressed: (saving || !hasChanged) ? null : () async {
                           if (!validatePage2()) return;
                           setDS(() => saving = true);
-                          LoadingHelper.showLoadingDialog(context, message: 'Saving changes...', width: 300, height: 200);
+                          LoadingHelper.showLoadingDialog(ctx, message: 'Saving changes...', width: 300, height: 200);
                           final res = await _api.updatePlayer(player['id'].toString(), {
                             'username': usernameCtrl.text.trim(),
                             'school': schoolCtrl.text.trim(),
-                            if (selAge != null) 'age': selAge,
-                            if (selSex != null) 'sex': selSex,
+                            if (selAge != null) 'age': selAge!,
+                            if (selSex != null) 'sex': selSex!,
                             // Map display category to backend enum value
                             if (selCat != null) 'category': selCat == 'Student'
                                 ? 'Student'
@@ -1022,13 +1046,13 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                                 ? 'Others'
                                 : 'Employee',
                             'student_category': selCat == 'Student' ? selStudCat : null,
-                            if (selAvatar != null) 'avatar': selAvatar,
+                            if (selAvatar != null) 'avatar': selAvatar!,
                             if (selRegionId != null) 'region': int.tryParse(selRegionId!) ?? 0,
                             if (selProvId   != null) 'province': int.tryParse(selProvId!)   ?? 0,
                             if (selCityId   != null) 'city': int.tryParse(selCityId!)       ?? 0,
                           });
-                          if (!mounted) return;
-                          LoadingHelper.hideLoading(context);
+                          if (!ctx.mounted) return;
+                          LoadingHelper.hideLoading(ctx);
                           setDS(() => saving = false);
                           if (res['success'] == true) { Navigator.pop(ctx); _snack('Player updated successfully!', const Color(0xFF27AE60)); _refresh(); }
                           else { _snack(res['message'] ?? 'Failed to update.', Colors.red); }
@@ -1085,7 +1109,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
           final progress       = badgeData['progress']        as Map? ?? {};
 
           // Builds one difficulty card — EXACT copy of player_badges.dart _buildBadgeCategory, button changed only
-          Widget _diffRow(String diff) {
+          Widget diffRow(String diff) {
             final label      = difficultyLabels[diff]!;
             final color      = difficultyColors[diff]!;
             final asset      = badgeAssets[diff]!;
@@ -1148,10 +1172,10 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                   ElevatedButton(
                     onPressed: hasPending && !awarding ? () async {
                       setDS(() => awarding = true);
-                      LoadingHelper.showLoadingDialog(context, message: 'Awarding...', width: 300, height: 200);
+                      LoadingHelper.showLoadingDialog(ctx, message: 'Awarding...', width: 300, height: 200);
                       final res = await _api.adminAwardBadge(player['id'].toString(), difficulty: diff);
-                      if (!mounted) return;
-                      LoadingHelper.hideLoading(context);
+                      if (!ctx.mounted) return;
+                      LoadingHelper.hideLoading(ctx);
                       setDS(() => awarding = false);
                       if (res['success'] == true) {
                         _snack('${player['username'] ?? 'Player'}\'s $label reward given! Badges reset.', const Color(0xFF27AE60));
@@ -1193,11 +1217,11 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                   IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
                 ]),
                 const SizedBox(height: 10),
-                _diffRow('easy'),
+                diffRow('easy'),
                 const SizedBox(height: 12),
-                _diffRow('average'),
+                diffRow('average'),
                 const SizedBox(height: 12),
-                _diffRow('difficult'),
+                diffRow('difficult'),
                 const SizedBox(height: 4),
               ]),
             ),
@@ -1225,8 +1249,8 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
         final r = regions.firstWhere((r) => r['id'] == regionId, orElse: () => {'name': regionId});
         regionName = r['name'] ?? regionId;
         if (provinceId != null && provinceId.isNotEmpty && provinceId != 'null') {
-          final provs = await fetchProvinces(regionId);
-          final p = provs.firstWhere((p) => p['id'] == provinceId, orElse: () => {'name': provinceId});
+          final provinceList = await fetchProvinces(regionId);
+          final p = provinceList.firstWhere((p) => p['id'] == provinceId, orElse: () => {'name': provinceId});
           provName = p['name'] ?? provinceId;
           if (cityId != null && cityId.isNotEmpty && cityId != 'null') {
             final cits = await fetchCities(provinceId);
@@ -1241,7 +1265,9 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
     final address = addressParts.isNotEmpty ? addressParts.join(', ') : '—';
 
     if (!mounted) return;
+    // ignore: use_build_context_synchronously
     LoadingHelper.hideLoading(context);
+    // ignore: use_build_context_synchronously
     showDialog(context: context, builder: (ctx) => Dialog(
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1252,7 +1278,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
               decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFF046EB8), width: 3), color: Colors.grey.shade100),
               clipBehavior: Clip.hardEdge,
               child: player['avatar'] != null && (player['avatar'] as String).isNotEmpty
-                  ? Image.asset(player['avatar'], fit: BoxFit.cover, width: 100, height: 100, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 50, color: Color(0xFF046EB8)))
+                  ? Image.asset(player['avatar'], fit: BoxFit.cover, width: 100, height: 100, errorBuilder: (ctx, err, st) => const Icon(Icons.person, size: 50, color: Color(0xFF046EB8)))
                   : const Icon(Icons.person, size: 50, color: Color(0xFF046EB8))),
           const SizedBox(height: 12),
           Text(player['username'] ?? '', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, fontFamily: 'Poppins')),
@@ -1312,10 +1338,10 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
             Expanded(child: ElevatedButton(
                 onPressed: deleting ? null : () async {
                   setDS(() => deleting = true);
-                  LoadingHelper.showLoadingDialog(context, message: 'Deleting player...', width: 300, height: 200);
+                  LoadingHelper.showLoadingDialog(ctx, message: 'Deleting player...', width: 300, height: 200);
                   final res = await _api.deletePlayer(player['id'].toString());
-                  if (!mounted) return;
-                  LoadingHelper.hideLoading(context);
+                  if (!ctx.mounted) return;
+                  LoadingHelper.hideLoading(ctx);
                   setDS(() => deleting = false);
                   Navigator.pop(ctx);
                   if (res['success'] == true) { _snack('Player deleted.', Colors.red); _refresh(); }
@@ -1337,7 +1363,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
   void _showFilterDialog() {
     String? tc = filterCategory, ts = filterSex, tsc = filterStudentCategory;
 
-    Widget _chip(String label, String? current, void Function(String?) onTap, {String? value}) {
+    Widget chip(String label, String? current, void Function(String?) onTap, {String? value}) {
       final selected = current == value;
       return MouseRegion(
         cursor: SystemMouseCursors.click,
@@ -1377,10 +1403,10 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
           const Text('Category', style: TextStyle(fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF046EB8))),
           const SizedBox(height: 7),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            _chip('All', tc, (v) => set(() { tc = v; if (v != 'Student') tsc = null; }), value: null),
-            _chip('Student', tc, (v) => set(() => tc = v), value: 'Student'),
-            _chip('Employee', tc, (v) => set(() { tc = v; tsc = null; }), value: 'Employee'),
-            _chip('Others', tc, (v) => set(() { tc = v; tsc = null; }), value: 'Others'),
+            chip('All', tc, (v) => set(() { tc = v; if (v != 'Student') tsc = null; }), value: null),
+            chip('Student', tc, (v) => set(() => tc = v), value: 'Student'),
+            chip('Employee', tc, (v) => set(() { tc = v; tsc = null; }), value: 'Employee'),
+            chip('Others', tc, (v) => set(() { tc = v; tsc = null; }), value: 'Others'),
           ]),
 
           // Student Category (only when Student selected)
@@ -1389,12 +1415,12 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
             const Text('Student Category', style: TextStyle(fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF046EB8))),
             const SizedBox(height: 7),
             Wrap(spacing: 8, runSpacing: 8, children: [
-              _chip('All', tsc, (v) => set(() => tsc = v), value: null),
-              _chip('Elementary', tsc, (v) => set(() => tsc = v), value: 'Grade 1-6 (Elementary)'),
-              _chip('Junior High', tsc, (v) => set(() => tsc = v), value: 'Grade 7-10 (Junior High)'),
-              _chip('Senior High', tsc, (v) => set(() => tsc = v), value: 'Grade 11-12 (Senior High)'),
-              _chip('College', tsc, (v) => set(() => tsc = v), value: 'College'),
-              _chip('Graduate', tsc, (v) => set(() => tsc = v), value: 'Graduate School'),
+              chip('All', tsc, (v) => set(() => tsc = v), value: null),
+              chip('Elementary', tsc, (v) => set(() => tsc = v), value: 'Grade 1-6 (Elementary)'),
+              chip('Junior High', tsc, (v) => set(() => tsc = v), value: 'Grade 7-10 (Junior High)'),
+              chip('Senior High', tsc, (v) => set(() => tsc = v), value: 'Grade 11-12 (Senior High)'),
+              chip('College', tsc, (v) => set(() => tsc = v), value: 'College'),
+              chip('Graduate', tsc, (v) => set(() => tsc = v), value: 'Graduate School'),
             ]),
           ],
           const SizedBox(height: 12),
@@ -1403,9 +1429,9 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
           const Text('Sex', style: TextStyle(fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF046EB8))),
           const SizedBox(height: 7),
           Wrap(spacing: 8, runSpacing: 8, children: [
-            _chip('All', ts, (v) => set(() => ts = v), value: null),
-            _chip('Male', ts, (v) => set(() => ts = v), value: 'Male'),
-            _chip('Female', ts, (v) => set(() => ts = v), value: 'Female'),
+            chip('All', ts, (v) => set(() => ts = v), value: null),
+            chip('Male', ts, (v) => set(() => ts = v), value: 'Male'),
+            chip('Female', ts, (v) => set(() => ts = v), value: 'Female'),
           ]),
           const SizedBox(height: 20),
 
@@ -1443,7 +1469,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
       'province': 'Province', 'city': 'City',
     };
 
-    Widget _chip(String label, bool selected, VoidCallback onTap) {
+    Widget chip(String label, bool selected, VoidCallback onTap) {
       return MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
@@ -1483,7 +1509,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
           const Text('Sort by', style: TextStyle(fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF046EB8))),
           const SizedBox(height: 8),
           Wrap(spacing: 8, runSpacing: 8, children: sortOpts.entries.map((e) =>
-              _chip(e.value, ts == e.key, () => set(() => ts = e.key)),
+              chip(e.value, ts == e.key, () => set(() => ts = e.key)),
           ).toList()),
           const SizedBox(height: 16),
 
@@ -1491,9 +1517,9 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
           const Text('Order', style: TextStyle(fontFamily: 'Poppins', fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF046EB8))),
           const SizedBox(height: 8),
           Row(children: [
-            _chip('↑  Ascending', ta, () => set(() => ta = true)),
+            chip('↑  Ascending', ta, () => set(() => ta = true)),
             const SizedBox(width: 8),
-            _chip('↓  Descending', !ta, () => set(() => ta = false)),
+            chip('↓  Descending', !ta, () => set(() => ta = false)),
           ]),
           const SizedBox(height: 20),
 
@@ -1560,7 +1586,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
         child: Container(width: 44, height: 44,
             decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: const Color(0xFF046EB8), width: 2), color: Colors.grey.shade100),
             child: p['avatar'] != null && (p['avatar'] as String).isNotEmpty
-                ? Image.asset(p['avatar'], fit: BoxFit.cover, width: 44, height: 44, errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 22, color: Color(0xFF046EB8)))
+                ? Image.asset(p['avatar'], fit: BoxFit.cover, width: 44, height: 44, errorBuilder: (ctx, err, st) => const Icon(Icons.person, size: 22, color: Color(0xFF046EB8)))
                 : const Icon(Icons.person, size: 22, color: Color(0xFF046EB8))),
       ))),
       Expanded(flex: 2, child: Padding(padding: const EdgeInsets.only(left: 12), child: Text(p['username'] ?? '', style: const TextStyle(fontFamily: 'Poppins', fontSize: 13, fontWeight: FontWeight.w600), overflow: TextOverflow.ellipsis))),
@@ -1573,25 +1599,25 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
       Expanded(flex: 4, child: _buildAddressCell(p)),
       Expanded(flex: 1, child: Center(child: Text(p['age'] ?? '—', style: const TextStyle(fontFamily: 'Poppins', fontSize: 13)))),
       Expanded(flex: 1, child: Center(child: Text(p['sex'] ?? '—', style: const TextStyle(fontFamily: 'Poppins', fontSize: 13)))),
-      SizedBox(width: 140, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      SizedBox(width: 170, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         _actionBtn(Icons.visibility,   Colors.blue,             'View',         () => _showViewPlayerDialog(p)),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _actionBtn(Icons.edit,         Colors.green,            'Edit',         () => _showEditPlayerDialog(p)),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _actionBtn(Icons.emoji_events, const Color(0xFFF39C12), 'Award Badge',  () => _showAwardBadgeDialog(p)),
-        const SizedBox(width: 5),
+        const SizedBox(width: 6),
         _actionBtn(Icons.delete,       Colors.red,              'Delete',       () => _showDeletePlayerDialog(p)),
       ])),
     ]),
   );
 
   Widget _buildTable() {
-    if (isLoading) return const Center(child: CircularProgressIndicator(color: Color(0xFF046EB8)));
-    if (errorMessage != null) return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+    if (isLoading) { return const Center(child: CircularProgressIndicator(color: Color(0xFF046EB8))); }
+    if (errorMessage != null) { return Center(child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
       Icon(Icons.error_outline, size: 64, color: Colors.red.shade300), const SizedBox(height: 16),
       Text(errorMessage!, style: const TextStyle(fontSize: 16, fontFamily: 'Poppins', color: Colors.red)), const SizedBox(height: 16),
       ElevatedButton(onPressed: _refresh, child: const Text('Retry')),
-    ]));
+    ])); }
     return LayoutBuilder(builder: (context, tc) {
       final isMobileTable = tc.maxWidth < 700;
       Widget table = Container(
@@ -1607,7 +1633,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
                 Expanded(flex: 4, child: Text('Address',   style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, fontFamily: 'Poppins'))),
                 Expanded(flex: 1, child: Center(child: Text('Age',      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, fontFamily: 'Poppins')))),
                 Expanded(flex: 1, child: Center(child: Text('Sex',      style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, fontFamily: 'Poppins')))),
-                SizedBox(width: 140, child: Center(child: Text('Actions', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, fontFamily: 'Poppins')))),
+                SizedBox(width: 170, child: Center(child: Text('Actions', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, fontFamily: 'Poppins')))),
               ])),
           const Divider(height: 1, color: Color(0xFFE5E7EB)),
           Expanded(child: playersData.isEmpty
@@ -1616,7 +1642,7 @@ class _AdminPlayersPageState extends State<AdminPlayersPage> {
             Text('No players found', style: TextStyle(fontSize: 18, color: Colors.grey[600], fontFamily: 'Poppins')),
           ]))
               : ListView.separated(itemCount: playersData.length,
-              separatorBuilder: (_, __) => Divider(height: 1, color: Colors.grey.shade200),
+              separatorBuilder: (ctx, i) => Divider(height: 1, color: Colors.grey.shade200),
               itemBuilder: (_, i) => _buildPlayerRow(playersData[i], i.isEven))),
         ]),
       );

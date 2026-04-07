@@ -358,7 +358,7 @@ class _AdminQuizDifficultyPageState extends State<AdminQuizDifficultyPage> {
                           children: [
                             _buildDifficultyCard('Easy', difficultySettings['Easy']!, Colors.green),
                             const SizedBox(height: 16),
-                            _buildDifficultyCard('Average', difficultySettings['Average']!, Colors.orange),
+                            _buildDifficultyCard('Average', difficultySettings['Average']!, Colors.blue),
                             const SizedBox(height: 16),
                             _buildDifficultyCard('Difficult', difficultySettings['Difficult']!, Colors.red),
                             const SizedBox(height: 16),
@@ -373,7 +373,7 @@ class _AdminQuizDifficultyPageState extends State<AdminQuizDifficultyPage> {
                         children: [
                           Expanded(child: _buildDifficultyCard('Easy', difficultySettings['Easy']!, Colors.green)),
                           const SizedBox(width: 24),
-                          Expanded(child: _buildDifficultyCard('Average', difficultySettings['Average']!, Colors.orange)),
+                          Expanded(child: _buildDifficultyCard('Average', difficultySettings['Average']!, Colors.blue)),
                           const SizedBox(width: 24),
                           Expanded(child: _buildDifficultyCard('Difficult', difficultySettings['Difficult']!, Colors.red)),
                         ],

@@ -292,8 +292,8 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
                       style: TextStyle(fontFamily: 'Poppins', fontSize: 14),
                     ),
                     secondary: const Icon(
-                      Icons.sports_esports,
-                      color: Color(0xFF046EB8),
+                      Icons.star,
+                      color: Color(0xFFFDD000),
                     ),
                     value: selectedLeaderboards['battle'],
                     onChanged: (value) {
@@ -614,13 +614,13 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
 
     if (leaderboardType == 'challenge' || leaderboardType == 'both') {
       buffer.writeln('"=== BADGES LEADERBOARD ==="');
-      buffer.writeln('"Rank","Username","Total Rewards","Easy","Average","Difficult","Last Claim","Status"');
+      buffer.writeln('"Rank","Username","Total Badges","Easy","Average","Difficult","Last Claim"');
       for (int i = 0; i < challengeData.length; i++) {
         final p = challengeData[i];
         buffer.writeln(
           '"${i + 1}","${p['username']}","${p['totalRewards']}",'
               '"${p['easy']}","${p['avg']}","${p['diff']}",'
-              '"${p['last']}","${p['status']}"',
+              '"${p['last']}"',
         );
       }
       buffer.writeln();
@@ -681,13 +681,13 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
 
     if (leaderboardType == 'challenge' || leaderboardType == 'both') {
       addSectionTitle('BADGES LEADERBOARD');
-      addHeaderRow(['Rank', 'Username', 'Total Rewards', 'Easy', 'Average', 'Difficult', 'Last Claim', 'Status']);
+      addHeaderRow(['Rank', 'Username', 'Total Badges', 'Easy', 'Average', 'Difficult', 'Last Claim']);
       for (int i = 0; i < challengeData.length; i++) {
         final p = challengeData[i];
         addDataRow([
           '${i + 1}', '${p['username']}', '${p['totalRewards']}',
           '${p['easy']}', '${p['avg']}', '${p['diff']}',
-          '${p['last']}', '${p['status']}',
+          '${p['last']}',
         ]);
       }
       addBlankRow();
@@ -835,7 +835,7 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
         if (leaderboardType == 'challenge' || leaderboardType == 'both') ...[
           buildTable(
             title: 'BADGES LEADERBOARD',
-            headers: ['Rank', 'Username', 'Total', 'Easy', 'Avg', 'Difficult', 'Last Claim', 'Status'],
+            headers: ['Rank', 'Username', 'Total Badges', 'Easy', 'Avg', 'Difficult', 'Last Claim'],
             rows: challengeData.asMap().entries.map((e) => [
               '${e.key + 1}',
               '${e.value['username']}',
@@ -844,7 +844,6 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
               '${e.value['avg']}',
               '${e.value['diff']}',
               '${e.value['last']}',
-              '${e.value['status']}',
             ]).toList(),
           ),
           pw.SizedBox(height: 20),
@@ -911,12 +910,20 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
                           _buildModeButton("Stars", "battle"),
                         ]),
                         Row(children: [
-                          IconButton(
-                            onPressed: _exportData,
-                            icon: const Icon(Icons.file_upload_outlined, size: 20),
-                            style: IconButton.styleFrom(side: BorderSide(color: Colors.grey.shade300), shape: const CircleBorder()),
-                            tooltip: 'Export Data',
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: TextButton.icon(
+                              onPressed: _exportData,
+                              icon: const Icon(Icons.upload_outlined, size: 16, color: Colors.black87),
+                              label: const Text('Export', style: TextStyle(color: Colors.black87, fontSize: 13, fontFamily: 'Poppins')),
+                              style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8)),
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           IconButton(
                             onPressed: _refreshData,
                             icon: const Icon(Icons.refresh, size: 20),
@@ -943,14 +950,18 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
                   // Right side - Action buttons
                   Row(
                     children: [
-                      IconButton(
-                        onPressed: _exportData,
-                        icon: const Icon(Icons.file_upload_outlined, size: 20),
-                        style: IconButton.styleFrom(
-                          side: BorderSide(color: Colors.grey.shade300),
-                          shape: const CircleBorder(),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.grey.shade300),
                         ),
-                        tooltip: 'Export Data',
+                        child: TextButton.icon(
+                          onPressed: _exportData,
+                          icon: const Icon(Icons.upload_outlined, size: 16, color: Colors.black87),
+                          label: const Text('Export', style: TextStyle(color: Colors.black87, fontSize: 13, fontFamily: 'Poppins')),
+                          style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8)),
+                        ),
                       ),
                       const SizedBox(width: 12),
                       IconButton(
@@ -1005,7 +1016,7 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
                           ),
                           Expanded(
                             child: Text(
-                              "Total Rewards",
+                              "Total Badges",
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
@@ -1054,17 +1065,6 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
                             flex: 2,
                             child: Text(
                               "Last Claim",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
-                                fontFamily: 'Poppins',
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              "Status",
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
@@ -1258,33 +1258,6 @@ class _AdminLeaderboardState extends State<AdminLeaderboard> {
         Expanded(
           flex: 2,
           child: _buildDateTimeCell(player["last"]),
-        ),
-        Expanded(
-          child: Container(
-            alignment: Alignment.center,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: player["status"] == "claimed"
-                    ? const Color(0xFF27AE60).withValues(alpha: 0.1)
-                    : const Color(0xFFF39C12).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                player["status"],
-                overflow: TextOverflow.ellipsis,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontFamily: 'Poppins',
-                  fontWeight: FontWeight.w600,
-                  color: player["status"] == "claimed"
-                      ? const Color(0xFF27AE60)
-                      : const Color(0xFFF39C12),
-                ),
-              ),
-            ),
-          ),
         ),
       ],
     );

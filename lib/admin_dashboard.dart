@@ -29,7 +29,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   bool _usersExpanded = false;
   final Map<String, GlobalKey> _chartKeys = {
     'Total Registered Players': GlobalKey(),
-    'Average Feedback': GlobalKey(),
+    'Average Player Rating': GlobalKey(),
     'Male vs Female Registered Players': GlobalKey(),
     'Age Distribution of Players': GlobalKey(),
     'Registered Players by Region': GlobalKey(),
@@ -760,10 +760,31 @@ class _AdminDashboardState extends State<AdminDashboard> {
                           width: 2.5,
                         ),
                       ),
-                      child: const Icon(
-                        Icons.person,
-                        color: Color(0xFF046EB8),
-                        size: 24,
+                      child: ClipOval(
+                        child: () {
+                          final img = widget.adminData?['image'];
+                          if (img != null && (img as String).isNotEmpty) {
+                            final imageUrl = (img.startsWith('http://') || img.startsWith('https://'))
+                                ? img
+                                : 'http://127.0.0.1:8000/$img';
+                            return Image.network(
+                              imageUrl,
+                              width: 40,
+                              height: 40,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const Icon(
+                                Icons.person,
+                                color: Color(0xFF046EB8),
+                                size: 24,
+                              ),
+                            );
+                          }
+                          return const Icon(
+                            Icons.person,
+                            color: Color(0xFF046EB8),
+                            size: 24,
+                          );
+                        }(),
                       ),
                     ),
                   ),
@@ -789,7 +810,9 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
     // Show admins list when index is 4
     if (_selectedIndex == 4) {
-      return const AdminUsersAdminsPage();
+      return AdminUsersAdminsPage(
+        currentAdminId: widget.adminData?['id']?.toString(),
+      );
     }
 
     // Questions (index 6)
@@ -819,8 +842,8 @@ class _AdminDashboardState extends State<AdminDashboard> {
               const SizedBox(width: 16),
               Expanded(
                 child: RepaintBoundary(
-                  key: _chartKeys['Average Feedback'],
-                  child: _buildStatCard('3.9', 'Average Feedback'),
+                  key: _chartKeys['Average Player Rating'],
+                  child: _buildRatingStatCard('3.9', 'Average Player Rating'),
                 ),
               ),
             ],
@@ -1072,6 +1095,53 @@ class _AdminDashboardState extends State<AdminDashboard> {
     );
   }
 
+  Widget _buildRatingStatCard(String value, String label) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.star_rounded, color: Color(0xFFFDD000), size: 32),
+              const SizedBox(width: 6),
+              Text(
+                value,
+                style: const TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87,
+                  fontFamily: 'Poppins',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12,
+              color: Colors.black54,
+              fontFamily: 'Poppins',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLegendDot(Color color, String label) {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -1222,7 +1292,7 @@ class _AdminDashboardState extends State<AdminDashboard> {
   void _showExportDialog() {
     final List<String> chartTitles = [
       'Total Registered Players',
-      'Average Feedback',
+      'Average Player Rating',
       'Male vs Female Registered Players',
       'Age Distribution of Players',
       'Registered Players by Region',
