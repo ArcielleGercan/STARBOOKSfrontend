@@ -120,135 +120,134 @@ class _AdminLoginPageState extends State<AdminLoginPage> {
             height: screenHeight,
             fit: BoxFit.cover,
           ),
+          // Centered content
           Align(
-            alignment: Alignment.topCenter,
+            alignment: Alignment.center,
             child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 60),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Image.asset(
-                      "assets/images-logo/newloginlogo.png",
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    "assets/images-logo/newloginlogo.png",
+                    height: 170,
+                    filterQuality: FilterQuality.high,
+                    isAntiAlias: true,
+                    errorBuilder: (_, __, ___) => Container(
                       height: 170,
-                      filterQuality: FilterQuality.high,
-                      isAntiAlias: true,
-                      errorBuilder: (_, __, ___) => Container(
-                        height: 170,
-                        width: 200,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: const Center(
-                          child: Text(
-                            'STARBOOKS\nQUIZ',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 32,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF046EB8),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-
-                    // Login form
-                    Container(
-                      width: 380,
-                      padding: const EdgeInsets.all(28.0),
+                      width: 200,
                       decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
+                        color: Colors.white.withValues(alpha: 0.8),
+                        borderRadius: BorderRadius.circular(20),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Text(
-                            "Admin",
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 22,
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF046EB8),
-                            ),
+                      child: const Center(
+                        child: Text(
+                          'STARBOOKS\nQUIZ',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 32,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF046EB8),
                           ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            "Log In",
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: 14,
-                              fontWeight: FontWeight.w400,
-                              color: Colors.black54,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-
-                          TextField(
-                            controller: _usernameController,
-                            onSubmitted: (_) => _login(),
-                            decoration: InputDecoration(
-                              labelText: "Username",
-                              labelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 12),
-                              prefixIcon: const Icon(Icons.person),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(20),
-                                borderSide: const BorderSide(color: Color(0xFF046EB8), width: 2),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 15),
-
-                          TextField(
-                            controller: _passwordController,
-                            onSubmitted: (_) => _login(),
-                            obscureText: _obscurePassword,
-                            decoration: InputDecoration(
-                              labelText: "Password",
-                              labelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 12),
-                              prefixIcon: const Icon(Icons.lock),
-                              suffixIcon: IconButton(
-                                icon: Icon(_obscurePassword
-                                    ? Icons.visibility_off
-                                    : Icons.visibility),
-                                onPressed: () => setState(
-                                        () => _obscurePassword = !_obscurePassword),
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(20),
-                                borderSide: const BorderSide(color: Color(0xFF046EB8), width: 2),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 30),
-
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton(
-                              onPressed: _isLoading ? null : _login,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFFDD000),
-                                foregroundColor: const Color(0xFF816A03),
-                                disabledBackgroundColor:
-                                const Color(0xFFFDD000).withValues(alpha: 0.6),
-                                textStyle: const TextStyle(
-                                  fontFamily: 'Poppins',
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
-                              ),
-                              child: const Text("LOG IN"),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // Login form
+                  Container(
+                    width: 380,
+                    padding: const EdgeInsets.all(28.0),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          "Admin",
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF046EB8),
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          "Log In",
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 14,
+                            fontWeight: FontWeight.w400,
+                            color: Colors.black54,
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+
+                        TextField(
+                          controller: _usernameController,
+                          onSubmitted: (_) => _login(),
+                          decoration: InputDecoration(
+                            labelText: "Username",
+                            labelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 12),
+                            prefixIcon: const Icon(Icons.person),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: const BorderSide(color: Color(0xFF046EB8), width: 2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 15),
+
+                        TextField(
+                          controller: _passwordController,
+                          onSubmitted: (_) => _login(),
+                          obscureText: _obscurePassword,
+                          decoration: InputDecoration(
+                            labelText: "Password",
+                            labelStyle: const TextStyle(fontFamily: 'Poppins', fontSize: 12),
+                            prefixIcon: const Icon(Icons.lock),
+                            suffixIcon: IconButton(
+                              icon: Icon(_obscurePassword
+                                  ? Icons.visibility_off
+                                  : Icons.visibility),
+                              onPressed: () => setState(
+                                      () => _obscurePassword = !_obscurePassword),
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(20),
+                              borderSide: const BorderSide(color: Color(0xFF046EB8), width: 2),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 30),
+
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: _isLoading ? null : _login,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFFDD000),
+                              foregroundColor: const Color(0xFF816A03),
+                              disabledBackgroundColor:
+                              const Color(0xFFFDD000).withValues(alpha: 0.6),
+                              textStyle: const TextStyle(
+                                fontFamily: 'Poppins',
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            child: const Text("LOG IN"),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

@@ -218,14 +218,15 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   Future<void> _updateStarsOnly() async {
     try {
-      final res = await http.get(Uri.parse("$baseUrl/api/homepage/${_currentProfile.id}"));
+      final res = await http.get(
+        Uri.parse("$baseUrl/api/players/${_currentProfile.id}/stars"),
+      );
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (data['success'] == true && mounted) {
-          final user = data['user'];
           setState(() {
             _currentProfile = _currentProfile.copyWith(
-              stars: user['stars'] ?? _currentProfile.stars,
+              stars: data['data']?['total_stars'] ?? _currentProfile.stars,
             );
           });
           await SessionManager.saveSession(_currentProfile);
@@ -316,8 +317,10 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   }
 
   // ── Responsive helper ───────────────────────────────────────────────────
-  bool _isNarrow(BuildContext context) =>
-      MediaQuery.of(context).size.width < 700;
+  bool _isNarrow(BuildContext context) {
+    final size = MediaQuery.of(context).size;
+    return size.height >= size.width;
+  }
 
   Widget _buildTopNavButton(String label, IconData icon) {
     final isActive = _selectedTab == label;
@@ -546,13 +549,13 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
 
   Widget _buildProfileCard() {
     final screenWidth = MediaQuery.of(context).size.width;
-    // On 1080px wide screens, use almost full width with sensible margin
-    final cardWidth = (screenWidth - 40).clamp(300.0, 900.0);
+    // Use full width minus a consistent margin on both sides (20px each side)
+    final cardWidth = screenWidth - 40;
 
     return Container(
       key: _profileCardKey,
       width: cardWidth,
-      margin: const EdgeInsets.only(top: 50),
+      margin: const EdgeInsets.only(top: 20),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: const Color(0xFF4A90BE),
@@ -729,14 +732,19 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
   }
 
   Widget _buildHomeContent() {
-    final screenWidth = MediaQuery.of(context).size.width;
-    // On 1080px wide screen: 2 columns if <700px, else 4
-    final isNarrow = screenWidth < 700;
-    final crossAxisCount = isNarrow ? 2 : 4;
-    // Horizontal padding scales with screen width
-    final hPad = isNarrow ? 16.0 : 50.0;
-    // Card aspect ratio: taller on narrow screens
-    final childAspect = isNarrow ? 0.68 : 0.73;
+    final size = MediaQuery.of(context).size;
+    final screenWidth = size.width;
+    final screenHeight = size.height;
+    // Landscape: width > height. Portrait: height >= width.
+    final isPortrait = screenHeight >= screenWidth;
+    final hPad = 20.0;
+
+    // Landscape → single row of 4; Portrait → 2×2 grid
+    final crossAxisCount = isPortrait ? 2 : 4;
+    // Portrait: taller cards; Landscape: wider cards
+    final childAspect = isPortrait ? 0.68 : 0.80;
+    // Top offset accounts for the profile card height
+    final topOffset = isPortrait ? 130.0 : 110.0;
 
     return Stack(
       clipBehavior: Clip.none,
@@ -750,13 +758,14 @@ class _HomePageState extends State<HomePage> with TickerProviderStateMixin {
         ),
         Positioned.fill(
           child: Padding(
-            padding: EdgeInsets.only(top: isNarrow ? 160 : 175,
-                left: hPad, right: hPad),
+            padding: EdgeInsets.only(top: topOffset, left: hPad, right: hPad),
+            // Extra padding so card shadows are never clipped
             child: GridView.count(
               crossAxisCount: crossAxisCount,
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              crossAxisSpacing: isNarrow ? 14 : 20,
-              mainAxisSpacing: isNarrow ? 14 : 20,
+              padding: EdgeInsets.symmetric(
+                  vertical: isPortrait ? 24 : 16, horizontal: 4),
+              crossAxisSpacing: isPortrait ? 16 : 18,
+              mainAxisSpacing: isPortrait ? 16 : 0,
               childAspectRatio: childAspect,
               children: [
                 _GameBox(
@@ -929,14 +938,11 @@ class _GameBoxState extends State<_GameBox> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    // Responsive card sizing: base on available layout size
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isNarrow = screenWidth < 700;
-    // On 1080px, each cell in a 2-col grid is roughly (1080-32-28)/2 ≈ 510px wide
-    // Card should not be fixed at 280; use a fraction of parent
-    final cardW = isNarrow ? double.infinity : 260.0;
-    final cardH = isNarrow ? null : 340.0; // null = expand to parent height
-    final titleSize = isNarrow ? 16.0 : 20.0;
+    final size = MediaQuery.of(context).size;
+    final isPortrait = size.height >= size.width;
+    // Portrait (2-col): fill width of grid cell; Landscape (4-col): fill width too
+    // Both use double.infinity so the GridView cell dictates the size
+    const titleSize = 15.0;
 
     return MouseRegion(
       onEnter: _onEnter,
@@ -959,89 +965,103 @@ class _GameBoxState extends State<_GameBox> with TickerProviderStateMixin {
 
             return Opacity(
               opacity: _fadeAnimation.value,
-              child: Transform.translate(
-                offset: Offset(0, totalOffset),
-                child: Stack(
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.none,
-                  children: [
-                    if (_hovering)
-                      Container(
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.yellow
-                                  .withValues(alpha: 0.4 * _glowAnimation.value),
-                              blurRadius: 40,
-                              spreadRadius: 15,
-                            ),
-                          ],
+              // Wrap in Padding to give shadow room so it is never clipped
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                    horizontal: 6, vertical: 10),
+                child: Transform.translate(
+                  offset: Offset(0, totalOffset),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    clipBehavior: Clip.none,
+                    children: [
+                      if (_hovering)
+                        Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.yellow.withValues(
+                                    alpha: 0.4 * _glowAnimation.value),
+                                blurRadius: 40,
+                                spreadRadius: 15,
+                              ),
+                            ],
+                          ),
+                        ),
+                      Transform(
+                        alignment: Alignment.center,
+                        transform: Matrix4.identity()
+                          ..setEntry(3, 2, 0.001)
+                          ..rotateY(
+                              _hovering ? _rotationAnimation.value : 0),
+                        child: Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: widget.backgroundColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border:
+                                Border.all(color: Colors.white, width: 4),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black
+                                    .withValues(alpha: 0.30),
+                                blurRadius: 18,
+                                spreadRadius: 2,
+                                offset: const Offset(0, 8),
+                              ),
+                              BoxShadow(
+                                color: widget.backgroundColor
+                                    .withValues(alpha: 0.45),
+                                blurRadius: 14,
+                                spreadRadius: 0,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              Expanded(
+                                child: ClipRRect(
+                                  borderRadius: const BorderRadius.only(
+                                    topLeft: Radius.circular(16),
+                                    topRight: Radius.circular(16),
+                                  ),
+                                  child: Image.asset(
+                                    widget.imagePath,
+                                    fit: BoxFit.cover,
+                                    width: double.infinity,
+                                    height: double.infinity,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                width: double.infinity,
+                                padding: EdgeInsets.symmetric(
+                                    vertical: isPortrait ? 14 : 10),
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.only(
+                                    bottomLeft: Radius.circular(16),
+                                    bottomRight: Radius.circular(16),
+                                  ),
+                                ),
+                                child: Text(
+                                  widget.title,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: titleSize,
+                                    fontWeight: FontWeight.bold,
+                                    color: widget.backgroundColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    Transform(
-                      alignment: Alignment.center,
-                      transform: Matrix4.identity()
-                        ..setEntry(3, 2, 0.001)
-                        ..rotateY(_hovering ? _rotationAnimation.value : 0),
-                      child: Container(
-                        width: cardW,
-                        height: cardH,
-                        decoration: BoxDecoration(
-                          color: widget.backgroundColor,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white, width: 4),
-                          boxShadow: [
-                            BoxShadow(
-                              color: widget.backgroundColor
-                                  .withValues(alpha: 0.6),
-                              blurRadius: 20,
-                              spreadRadius: 3,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            Expanded(
-                              child: ClipRRect(
-                                borderRadius: const BorderRadius.only(
-                                  topLeft: Radius.circular(16),
-                                  topRight: Radius.circular(16),
-                                ),
-                                child: Image.asset(
-                                  widget.imagePath,
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
-                                  height: double.infinity,
-                                ),
-                              ),
-                            ),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.only(
-                                  bottomLeft: Radius.circular(16),
-                                  bottomRight: Radius.circular(16),
-                                ),
-                              ),
-                              child: Text(
-                                widget.title,
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: titleSize,
-                                  fontWeight: FontWeight.bold,
-                                  color: widget.backgroundColor,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );

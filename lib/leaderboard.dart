@@ -298,26 +298,35 @@ class _LeaderboardState extends State<Leaderboard> {
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final isNarrow = screenWidth < 700;
+    final screenHeight = MediaQuery.of(context).size.height;
+    // True portrait: height significantly taller than width (phone/tablet portrait)
+    // For 1080×1920 we still want side-by-side; only go vertical on very narrow screens
+    final isNarrow = screenWidth < 600;
 
     return Scaffold(
       backgroundColor: const Color(0xFF1560BD),
       body: SafeArea(
         child: isNarrow
-            // ── PORTRAIT / NARROW: stack vertically ──
+            // ── VERY NARROW: stack vertically ──
             ? Column(
                 children: [
-                  // Rankings panel takes ~60% of height
                   Expanded(flex: 6, child: _buildRankingsPanel()),
-                  // Stats panel below
-                  Expanded(flex: 4, child: _buildUserStatsPanel()),
+                  SizedBox(
+                    height: screenHeight * 0.38,
+                    child: _buildUserStatsPanel(),
+                  ),
                 ],
               )
-            // ── LANDSCAPE / WIDE: side by side ──
+            // ── WIDE (landscape AND 1080×1920 portrait): side by side ──
+            // Rankings panel expands; personal panel stays fixed width
             : Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(flex: 7, child: _buildRankingsPanel()),
-                  Expanded(flex: 3, child: _buildUserStatsPanel()),
+                  Expanded(child: _buildRankingsPanel()),
+                  SizedBox(
+                    width: screenWidth < 900 ? screenWidth * 0.36 : 340,
+                    child: _buildUserStatsPanel(),
+                  ),
                 ],
               ),
       ),
@@ -833,7 +842,7 @@ class _LeaderboardState extends State<Leaderboard> {
 
   Widget _buildUserStatsPanel() {
     return Container(
-      margin: const EdgeInsets.fromLTRB(0, 0, 16, 16),
+      margin: const EdgeInsets.fromLTRB(0, 16, 16, 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(22),

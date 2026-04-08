@@ -222,8 +222,10 @@ class _LoginScreenState extends State<LoginScreen>
     final size = MediaQuery.of(context).size;
     final screenWidth = size.width;
     final screenHeight = size.height;
-    // On 1080px wide, form should be wider but capped
-    final formWidth = (screenWidth * 0.85).clamp(300.0, 460.0);
+    final isPortrait = screenHeight > screenWidth;
+    final formWidth = isPortrait
+        ? (screenWidth * 0.78).clamp(300.0, 500.0)
+        : (screenWidth * 0.85).clamp(300.0, 460.0);
 
     return AnimatedBuilder(
       animation: _buttonScaleController,
@@ -266,119 +268,117 @@ class _LoginScreenState extends State<LoginScreen>
           ),
           body: Stack(
             children: [
-              Image.asset(
-                "assets/images-icons/background1.png",
-                width: screenWidth,
-                height: screenHeight,
-                fit: BoxFit.cover,
+              Positioned.fill(
+                child: Image.asset(
+                  "assets/images-icons/background1.png",
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                ),
               ),
+              // Centered content
               Align(
-                alignment: Alignment.topCenter,
+                alignment: Alignment.center,
                 child: SingleChildScrollView(
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                        top: screenHeight * 0.06),
-                    child: Column(
-                      children: [
-                        Image.asset(
-                          "assets/images-logo/newloginlogo.png",
-                          height: (screenHeight * 0.18).clamp(120.0, 200.0),
-                          filterQuality: FilterQuality.high,
-                          isAntiAlias: true,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Image.asset(
+                        "assets/images-logo/newloginlogo.png",
+                        height: (screenHeight * 0.18).clamp(120.0, 200.0),
+                        filterQuality: FilterQuality.high,
+                        isAntiAlias: true,
+                      ),
+                      const SizedBox(height: 16),
+                      Container(
+                        width: formWidth,
+                        padding: const EdgeInsets.all(28.0),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
                         ),
-                        const SizedBox(height: 16),
-                        Container(
-                          width: formWidth,
-                          padding: const EdgeInsets.all(28.0),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Text("Log In",
-                                  style: TextStyle(
-                                      fontFamily: 'Poppins',
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.w700,
-                                      color: Color(0xFF046EB8))),
-                              const SizedBox(height: 20),
-                              TextField(
-                                controller: _usernameController,
-                                onSubmitted: (_) => _login(),
-                                decoration: _inputDecoration("Username",
-                                    Icons.person,
-                                    hasError: usernameError),
-                              ),
-                              const SizedBox(height: 15),
-                              TextField(
-                                controller: _passwordController,
-                                onSubmitted: (_) => _login(),
-                                obscureText: _obscurePassword,
-                                decoration: _inputDecoration(
-                                        "Password", Icons.lock,
-                                        hasError: passwordError)
-                                    .copyWith(
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscurePassword
-                                          ? Icons.visibility_off
-                                          : Icons.visibility,
-                                      color: passwordError ? Colors.red : null,
-                                    ),
-                                    onPressed: () => setState(() =>
-                                        _obscurePassword = !_obscurePassword),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text("Log In",
+                                style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF046EB8))),
+                            const SizedBox(height: 20),
+                            TextField(
+                              controller: _usernameController,
+                              onSubmitted: (_) => _login(),
+                              decoration: _inputDecoration("Username",
+                                  Icons.person,
+                                  hasError: usernameError),
+                            ),
+                            const SizedBox(height: 15),
+                            TextField(
+                              controller: _passwordController,
+                              onSubmitted: (_) => _login(),
+                              obscureText: _obscurePassword,
+                              decoration: _inputDecoration(
+                                      "Password", Icons.lock,
+                                      hasError: passwordError)
+                                  .copyWith(
+                                suffixIcon: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off
+                                        : Icons.visibility,
+                                    color: passwordError ? Colors.red : null,
                                   ),
+                                  onPressed: () => setState(() =>
+                                      _obscurePassword = !_obscurePassword),
                                 ),
                               ),
-                              const SizedBox(height: 30),
-                              Transform.scale(
-                                scale: _buttonScale.value,
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  child: ElevatedButton(
-                                    onPressed: _login,
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFFFDD000),
-                                      foregroundColor:
-                                          const Color(0xFF816A03),
-                                      padding: const EdgeInsets.symmetric(
-                                          vertical: 14),
-                                      textStyle: const TextStyle(
-                                          fontFamily: 'Poppins',
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 15),
-                                    ),
-                                    child: const Text("LOG IN"),
+                            ),
+                            const SizedBox(height: 30),
+                            Transform.scale(
+                              scale: _buttonScale.value,
+                              child: SizedBox(
+                                width: double.infinity,
+                                child: ElevatedButton(
+                                  onPressed: _login,
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFFDD000),
+                                    foregroundColor:
+                                        const Color(0xFF816A03),
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 14),
+                                    textStyle: const TextStyle(
+                                        fontFamily: 'Poppins',
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15),
                                   ),
+                                  child: const Text("LOG IN"),
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const Text("No account yet? ",
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                const Text("No account yet? ",
+                                    style: TextStyle(
+                                        fontFamily: 'Poppins', fontSize: 12)),
+                                InkWell(
+                                  onTap: _goToRegister,
+                                  child: const Text("Register here",
                                       style: TextStyle(
-                                          fontFamily: 'Poppins', fontSize: 12)),
-                                  InkWell(
-                                    onTap: _goToRegister,
-                                    child: const Text("Register here",
-                                        style: TextStyle(
-                                            fontFamily: 'Poppins',
-                                            fontSize: 12,
-                                            color: Colors.blue,
-                                            decoration:
-                                                TextDecoration.underline)),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                                          fontFamily: 'Poppins',
+                                          fontSize: 12,
+                                          color: Colors.blue,
+                                          decoration:
+                                              TextDecoration.underline)),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 40),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

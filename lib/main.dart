@@ -7,9 +7,23 @@ import 'homepage.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  await AudioService().initialize();
+  // Wrap audio init in try/catch so a failure doesn't prevent the app from launching
+  try {
+    await AudioService().initialize();
+  } catch (e) {
+    debugPrint('AudioService init error: $e');
+  }
 
-  final savedProfile = await SessionManager.restoreSession();
+  // Wrap session restore so a failure doesn't block the splash screen
+  UserProfile? savedProfile;
+  try {
+    savedProfile = await SessionManager.restoreSession();
+  } catch (e) {
+    debugPrint('SessionManager restore error: $e');
+    savedProfile = null;
+  }
+
+  debugPrint('Restored profile: $savedProfile'); // remove after debugging
 
   runApp(MyApp(initialProfile: savedProfile));
 }
@@ -25,15 +39,11 @@ class MyApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         fontFamily: 'Poppins',
-        // Ensure text scales correctly on 1080x1920
         textTheme: const TextTheme().apply(
           fontSizeFactor: 1.0,
         ),
       ),
-      // Use LayoutBuilder at the top level so every screen
-      // can read actual device dimensions with MediaQuery.of(context)
       builder: (context, child) {
-        // Force text scale to 1.0 so UI doesn't blow up on large-DPI devices
         return MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.noScaling,
